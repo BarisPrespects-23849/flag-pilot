@@ -336,4 +336,41 @@ It needs the server key, and it reads `checkout_button` only until that flag's c
 
 ## More
 
+## Flag Pilot in a nutshell
+
+Flag Pilot closes the gap between running an experiment and cleaning up after it. It evaluates Flagsmith experiment results against eight deterministic safety rules, allows a verified winner to be shipped with explicit approval, then uses Claude Code to prepare a cleanup PR. After a human merges the PR, Flag Pilot verifies that the flag is no longer referenced and archives it.
+
+**The principle:** rules make the decision, AI assists with the work, and humans retain control.
+
+## Get started
+
+```bash
+git clone https://github.com/BarisPrespects-23849/flag-pilot
+cd flag-pilot
+uv sync
+uv run pytest
+uv run flagpilot --help
+```
+
+Connect your Flagsmith Development environment:
+
+```bash
+flagsmith login
+flagsmith init
+cp -n .env.example .env
+```
+
+Set `FLAGSMITH_SERVER_KEY` in `.env`, then follow the [Quickstart](#quickstart) to set up an experiment and run the lifecycle.
+
+For the agent workflow, open the project in Claude Code and use:
+
+- `/ship-winner <experiment-id>` — evaluate and safely ship a winner.
+- `/cleanup-flag <experiment-id>` — prepare the cleanup pull request.
+
+**Shipping, merging, and retiring remain human-approved actions.**
+
+See [Quickstart](#quickstart) for the full setup, or [How Flagsmith is used](#how-flagsmith-is-used) for the integration details.
+
+## More
+
 - [`NOTES.md`](NOTES.md): verified commands, endpoints, payloads and constraints.

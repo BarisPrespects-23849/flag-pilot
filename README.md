@@ -1,5 +1,7 @@
 # Flag Pilot
 
+**Demo video:** <https://www.youtube.com/watch?v=UOH-ir3ok90>
+
 **Experiments end, but the winner often isn't shipped cleanly, and stale flags and dead code pile
 up.** Flag Pilot is for teams running Flagsmith experiments. It takes a finished experiment from
 results to rollout to cleanup, and stops to ask a person before anything that matters.
@@ -12,7 +14,8 @@ experiment running; Flag Pilot takes it from there.
 
 ## How we use Flagsmith (30 seconds)
 
-- **Multivariate flag** `checkout_button` with a keyed variant (`buy_now`) next to `control`.
+- **Multivariate flag** `checkout_button` with a keyed variant (`buy_now`) next to `control`
+  (experiment `570`, shipped and cleaned up: the demo shop now always shows the winner).
 - **Experiments API:** create, start, read `results/` and `exposures/`, and `complete/` to end
   the experiment and roll out the winner.
 - **CLI v2:** `feature` (create, variant, get), `evaluate`, `feature update --archive`, and
@@ -78,17 +81,19 @@ that Flag Pilot acts on.
 | `GET E/experiments/<id>/results/`, `POST …/results/refresh/` | Chance to win, lift, conversions |
 | `POST E/experiments/<id>/complete/` | End the experiment and roll out the winner |
 
-**Python SDK** (demo shop, [`demo/app.py`](demo/app.py))
+**Python SDK** (simulator, [`flagpilot/simulate.py`](flagpilot/simulate.py))
 
 | Call | Used for |
 |---|---|
-| `Flagsmith(environment_key=..., enable_events=True, default_flag_handler=...)` | Client with events, and a `control` fallback if Flagsmith is unreachable |
-| `get_experiment_flag("checkout_button", identifier=user_id)` | Serve the variant and record the exposure |
+| `Flagsmith(environment_key=..., enable_events=True, event_processor_config=EventProcessorConfig(max_buffer_items=1))` | Client with events, one event buffered at a time |
+| `get_experiment_flag(flag_name, identifier=user_id)` | Serve the variant and record the exposure |
 | `track_event("purchase", identifier=user_id)` | Record the conversion |
-| `close()` | Send buffered events at shutdown |
+| `flush_events()`, `close()` | Deliver each event before the next; send the rest at the end |
 
-The simulator also calls `flush_events()`. The MCP server isn't used for experiments, because it
-can't start them.
+The demo shop, [`demo/app.py`](demo/app.py), used to read `checkout_button` with
+`get_experiment_flag`. The cleanup PR for experiment `570` removed that read, so the shop now
+always shows the winner (`Buy now`). It still records conversions with `track_event` and calls
+`close()` at shutdown. The MCP server isn't used for experiments, because it can't start them.
 
 ## Time saved
 
@@ -311,8 +316,9 @@ Or, in Claude Code: `/ship-winner <id>`, then `/cleanup-flag <id>`.
 `cleanup` and `retire` use the GitHub CLI (`gh auth login`) and an `origin` remote.
 
 Demo shop: `uv run uvicorn demo.app:app --port 8800`, then open
-`http://127.0.0.1:8800/?user_id=alice`. A visit records a real exposure if the experiment is running.
-It needs the server key, and it reads `checkout_button` only until that flag's cleanup PR is merged.
+`http://127.0.0.1:8800/?user_id=alice`. It needs the server key. Since the `checkout_button`
+cleanup PR was merged, it no longer reads the flag: it always shows `Buy now` and records no
+exposure; a purchase still sends a `purchase` event.
 
 ## Known limits
 
@@ -332,9 +338,7 @@ It needs the server key, and it reads `checkout_button` only until that flag's c
 - **Undocumented endpoint.** `complete/` is in Flagsmith's API spec but not its docs.
 - **Verification is a sample.** 10 identities, in the one environment in `flagsmith.json`. Rollout took about 15 seconds in the smoke test.
 - **One metric for provisioning.** Every target shares one `purchase` metric. `checkout` and `rehearsal` are set in `flagpilot/config.py`; more targets go in `flagpilot.toml` under `[targets.<name>]`.
-- **The demo flag gets cleaned up.** After the demo, the checkout_button cleanup PR will be merged, so demo/app.py will no longer read the flag. The rehearsal (flagpilot-dress, PR #1) shows the full flow; to try it yourself, use your own flag and a `--target` in flagpilot.toml.
-
-## More
+- **The demo flag has been cleaned up.** The checkout_button cleanup PR (#2) was merged, so demo/app.py no longer reads the flag. The rehearsal (flagpilot-dress, PR #1) shows the full flow; to try it yourself, use your own flag and a `--target` in flagpilot.toml.
 
 ## Flag Pilot in a nutshell
 
